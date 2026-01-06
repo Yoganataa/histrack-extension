@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Histrack - History Tracker",
+  "version": "0.0.1",
+  "description": "Lacak riwayat tontonan dan jadwal rilis anime di Otakudesu secara otomatis.",
+  "action": {
+    "default_popup": "index.html",
+    "default_title": "Histrack"
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "permissions": ["storage", "alarms", "offscreen"],
+  "host_permissions": ["https://otakudesu.best/*", "https://api.github.com/*"],
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://otakudesu.best/episode/*", "https://otakudesu.best/anime/*"],
+      "js": ["src/content/index.ts"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["histrack.svg"],
+      "matches": ["https://otakudesu.best/*"]
+    }
+  ]
+}

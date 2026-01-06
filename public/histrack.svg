@@ -1,0 +1,36 @@
+<!-- assets/histrack.svg -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  fill="none"
+>
+  <!-- Background -->
+  <rect
+    x="0"
+    y="0"
+    width="128"
+    height="128"
+    rx="28"
+    fill="#0B0E14"
+  />
+
+  <!-- Track Bar -->
+  <rect
+    x="34"
+    y="28"
+    width="10"
+    height="72"
+    rx="5"
+    fill="#6366F1"
+  />
+
+  <!-- Progress Dots -->
+  <circle cx="39" cy="48" r="4" fill="#A5B4FC"/>
+  <circle cx="39" cy="72" r="4" fill="#A5B4FC"/>
+
+  <!-- Play Icon -->
+  <path
+    d="M56 44L86 64L56 84V44Z"
+    fill="#EEF2FF"
+  />
+</svg>
