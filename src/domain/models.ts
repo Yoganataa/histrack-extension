@@ -1,88 +1,51 @@
-export type DayName =
-  | 'Senin'
-  | 'Selasa'
-  | 'Rabu'
-  | 'Kamis'
-  | 'Jumat'
-  | 'Sabtu'
-  | 'Minggu'
-  | 'Random';
-
-export interface Episode {
-  slug: string;
-
-  title: string;
-
-  url: string;
-
-  number: number;
+/**
+ * Represents a single Roblox User.
+ * Used for both the target being tracked and the friends in the list.
+ */
+export interface RobloxUser {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  profileUrl: string;
+  isOnline: boolean;
+  statusText?: string; // e.g. "Offline", "In Game"
 }
 
-export interface WatchLog {
-  animeSlug: string;
-
-  animeTitle: string;
-
-  animeCover: string;
-
-  episodeSlug: string;
-
-  episodeTitle: string;
-
-  url: string;
-
-  lastWatchedAt: number;
+/**
+ * Represents a snapshot of a user's friend list at a specific point in time.
+ */
+export interface FriendSnapshot {
+  id: string; // Unique ID (usually timestamp string)
+  timestamp: number;
+  friendCount: number;
+  friends: RobloxUser[]; // Full list of friends at this moment
 }
 
-export interface Anime {
-  slug: string;
-
-  title: string;
-
-  coverUrl: string;
-
-  status: 'Ongoing' | 'Completed' | 'Unknown';
-
-  lastUpdated: number;
-
-  lastWatchedEpisode: string;
-
-  lastWatchedUrl: string;
-
-  lastInteractAt: number;
-
-  totalEpisodes: number;
-
-  episodes?: Episode[];
+/**
+ * Represents a User that the extension is tracking.
+ * Contains the profile info and the history of friend snapshots.
+ */
+export interface TrackedProfile {
+  user: RobloxUser;
+  lastScraped: number;
+  snapshots: FriendSnapshot[];
 }
 
-export interface ScheduleAnime {
-  title: string;
-
-  slug: string;
-
-  url: string;
-}
-
-export interface ScheduleState {
-  lastSyncedAt: number;
-
-  days: Record<DayName, ScheduleAnime[]>;
-}
-
-export interface UpdateInfo {
-  available: boolean;
-
-  version: string;
-
-  url: string;
-
-  lastChecked: number;
+/**
+ * Represents the calculated difference between two snapshots.
+ */
+export interface SnapshotDiff {
+  added: RobloxUser[];
+  removed: RobloxUser[];
+  unchangedCount: number;
 }
 
 export const STORAGE_KEYS = {
-  COLLECTION: 'histrack_library',
-  HISTORY: 'histrack_logs',
-  SCHEDULE: 'histrack_schedule',
-  UPDATE_INFO: 'histrack_update',
+  // Main storage for all tracked profiles
+  // Structure: { [userId]: TrackedProfile }
+  PROFILES: 'stalblox_profiles',
+  
+  // Settings
+  SETTINGS: 'stalblox_settings',
 } as const;

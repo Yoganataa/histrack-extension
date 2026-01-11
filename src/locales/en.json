@@ -1,48 +1,42 @@
 {
-  "common": {
-    "cancel": "Cancel",
-    "delete": "Delete",
-    "update": "Update",
-    "loading": "Loading data...",
-    "search": "Search...",
-    "search_collection": "Search collection...",
-    "search_history": "Search history...",
-    "search_schedule": "Search anime schedule...",
-    "warning": "Warning",
-    "selected": "selected"
-  },
   "nav": {
     "collection": "Collection",
     "history": "History",
-    "schedule": "Schedule",
     "select_all": "Select All",
-    "unselect_all": "Unselect All",
-    "delete_selected": "Delete selected items",
-    "enter_select_mode": "Select items",
-    "clear_all": "Clear all data (Reset)"
+    "cancel": "Cancel",
+    "selected": "selected"
   },
-  "empty": {
-    "collection_title": "Collection is empty",
-    "collection_desc": "Watch anime to add them here.",
-    "history_title": "No watch history",
-    "history_desc": "Your watch history will appear here.",
-    "no_results": "No results found for",
-    "no_anime_found": "No anime found."
-  },
-  "dialog": {
-    "delete_confirm": "Delete {count} selected anime?",
-    "clear_all_confirm": "WARNING: All data will be deleted. Continue?",
-    "update_available": "Update available:"
+  "home": {
+    "search_placeholder": "Search users...",
+    "no_users": "No users tracked yet.",
+    "start_guide": "Visit a Roblox Friends page to start tracking.",
+    "last_sync": "Last Sync",
+    "friends": "Friends"
   },
   "detail": {
-    "episodes": "Episodes",
-    "last_watched": "Last watched",
-    "open_in_new_tab": "Open in new tab",
-    "copy_link": "Copy link",
-    "not_watched": "Not watched"
+    "id": "ID",
+    "total_connections": "Total Connections",
+    "last_scrape": "Last Scrape",
+    "never": "Never",
+    "no_history": "No History Yet",
+    "no_history_desc": "Visit this user's friends page on Roblox to create the first snapshot.",
+    "go_to_roblox": "Go to Friends Page",
+    "snapshot_compare": "Snapshot Comparison",
+    "connections_changed": "Connections Changed",
+    "added": "Added",
+    "removed": "Removed",
+    "history_log": "History Log",
+    "found_connections": "Found {count} connections",
+    "view_btn": "View",
+    "fetch_snapshot": "Fetch New Snapshot"
   },
-  "card": {
-    "last": "Last",
-    "time": "Time"
+  "settings": {
+    "title": "Settings",
+    "data_mgmt": "Data Management",
+    "export": "Export",
+    "import": "Import",
+    "danger_zone": "Danger Zone",
+    "reset_all": "Reset All Data",
+    "confirm_reset": "WARNING: This will delete ALL tracked profiles and history. This action cannot be undone."
   }
 }

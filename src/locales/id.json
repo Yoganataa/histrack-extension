@@ -1,48 +1,42 @@
 {
-  "common": {
-    "cancel": "Batal",
-    "delete": "Hapus",
-    "update": "Update",
-    "loading": "Memuat data...",
-    "search": "Cari...",
-    "search_collection": "Cari di koleksi...",
-    "search_history": "Cari riwayat...",
-    "search_schedule": "Cari jadwal anime...",
-    "warning": "Peringatan",
-    "selected": "terpilih"
-  },
   "nav": {
     "collection": "Koleksi",
     "history": "Riwayat",
-    "schedule": "Jadwal",
     "select_all": "Pilih Semua",
-    "unselect_all": "Batal Pilih Semua",
-    "delete_selected": "Hapus item terpilih",
-    "enter_select_mode": "Pilih Item",
-    "clear_all": "Hapus Semua Data (Reset)"
+    "cancel": "Batal",
+    "selected": "dipilih"
   },
-  "empty": {
-    "collection_title": "Koleksi kosong",
-    "collection_desc": "Tonton anime untuk menambahkan.",
-    "history_title": "Belum ada riwayat",
-    "history_desc": "Riwayat tontonan akan muncul di sini.",
-    "no_results": "Tidak ada hasil untuk",
-    "no_anime_found": "Tidak ada anime ditemukan."
-  },
-  "dialog": {
-    "delete_confirm": "Hapus {count} anime yang dipilih?",
-    "clear_all_confirm": "PERINGATAN: Semua data akan dihapus. Lanjutkan?",
-    "update_available": "Update tersedia:"
+  "home": {
+    "search_placeholder": "Cari pengguna...",
+    "no_users": "Belum ada pengguna dilacak.",
+    "start_guide": "Kunjungi halaman Teman Roblox untuk memulai.",
+    "last_sync": "Sinkron Terakhir",
+    "friends": "Teman"
   },
   "detail": {
-    "episodes": "Episode",
-    "last_watched": "Terakhir ditonton",
-    "open_in_new_tab": "Buka di tab baru",
-    "copy_link": "Salin link",
-    "not_watched": "Belum ditonton"
+    "id": "ID",
+    "total_connections": "Total Koneksi",
+    "last_scrape": "Scrape Terakhir",
+    "never": "Belum Pernah",
+    "no_history": "Belum Ada Riwayat",
+    "no_history_desc": "Kunjungi halaman teman pengguna ini di Roblox untuk membuat snapshot pertama.",
+    "go_to_roblox": "Buka Halaman Teman",
+    "snapshot_compare": "Perbandingan Snapshot",
+    "connections_changed": "Perubahan Koneksi",
+    "added": "Ditambah",
+    "removed": "Dihapus",
+    "history_log": "Log Riwayat",
+    "found_connections": "Ditemukan {count} koneksi",
+    "view_btn": "Lihat",
+    "fetch_snapshot": "Ambil Snapshot Baru"
   },
-  "card": {
-    "last": "Terakhir",
-    "time": "Waktu"
+  "settings": {
+    "title": "Pengaturan",
+    "data_mgmt": "Manajemen Data",
+    "export": "Ekspor",
+    "import": "Impor",
+    "danger_zone": "Zona Bahaya",
+    "reset_all": "Hapus Semua Data",
+    "confirm_reset": "PERINGATAN: Ini akan menghapus SEMUA profil dan riwayat. Tindakan ini tidak dapat dibatalkan."
   }
 }

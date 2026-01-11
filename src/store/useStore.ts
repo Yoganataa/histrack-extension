@@ -1,204 +1,180 @@
+// src/store/useStore.ts
 import { create } from 'zustand';
-import type { Anime, WatchLog, ScheduleState, UpdateInfo, Episode } from '../domain/models';
+import type { TrackedProfile } from '../domain/models';
 import { STORAGE_KEYS } from '../domain/models';
 import { StorageAdapter } from '../infrastructure/storage';
 
 interface AppState {
-  library: Record<string, Anime>;
-
-  history: WatchLog[];
-
-  schedule: ScheduleState | null;
-
-  updateInfo: UpdateInfo;
-
+  // --- Data State ---
+  profiles: Record<string, TrackedProfile>;
   isLoading: boolean;
 
-  activeEpisodes: Episode[];
-
-  isLoadingEpisodes: boolean;
-
+  // --- UI State ---
   isSelectMode: boolean;
+  selectedUserIds: Set<string>;
+  
+  // Navigation State (active profile being viewed)
+  viewingProfileId: string | null;
 
-  selectedSlugs: Set<string>;
-
-  selectedHistoryKeys: Set<string>;
-
+  // --- Actions ---
+  
+  /** Initializes the store by loading data from Chrome Storage */
   initialize: () => Promise<void>;
 
-  fetchEpisodesForAnime: (slug: string) => Promise<void>;
+  /** Reloads profiles from storage (useful for manual refresh) */
+  refreshData: () => Promise<void>;
 
-  clearActiveEpisodes: () => void;
-
+  // --- Selection Actions ---
   setSelectMode: (active: boolean) => void;
-
-  toggleSelect: (slug: string) => void;
-
-  selectAll: (slugs: string[]) => void;
-
-  deleteSelected: () => Promise<void>;
-
-  toggleSelectHistory: (slug: string) => void;
-
-  selectAllHistory: (slugs: string[]) => void;
-
-  deleteSelectedHistory: () => Promise<void>;
-
+  toggleSelect: (userId: string) => void;
+  selectAll: () => void;
+  deselectAll: () => void;
+  
+  // --- Data Operations ---
+  /** Deletes all profiles currently selected in the UI */
+  deleteSelectedProfiles: () => Promise<void>;
+  
+  /** Deletes all data in the extension (Factory Reset) */
   clearAllData: () => Promise<void>;
+
+  // --- Navigation Actions ---
+  openDetailView: (userId: string) => void;
+  closeDetailView: () => void;
+
+  // --- Backup/Restore ---
+  exportBackup: () => Promise<string>;
+  importBackup: (jsonString: string) => Promise<boolean>;
 }
 
 export const useStore = create<AppState>((set, get) => ({
-  library: {},
-  history: [],
-  schedule: null,
-  updateInfo: { available: false, version: '', url: '', lastChecked: 0 },
+  // Initial State
+  profiles: {},
   isLoading: true,
-
-  activeEpisodes: [],
-  isLoadingEpisodes: false,
-
   isSelectMode: false,
-  selectedSlugs: new Set(),
-  selectedHistoryKeys: new Set(),
+  selectedUserIds: new Set(),
+  viewingProfileId: null,
+
+  // --- Implementations ---
 
   initialize: async () => {
     set({ isLoading: true });
     try {
-      const [library, history, schedule, updateInfo] = await Promise.all([
-        StorageAdapter.getLibrary(),
-        StorageAdapter.getHistory(),
-        StorageAdapter.getSchedule(),
-        StorageAdapter.getUpdateInfo(),
+      // Fixed: Promise.all now only returns profiles, so we destructure correctly
+      const [profiles] = await Promise.all([
+        StorageAdapter.getProfiles(),
       ]);
 
       set({
-        library: (library as Record<string, Anime>) || {},
-        history: (history as WatchLog[]) || [],
-        schedule: (schedule as ScheduleState) || null,
-        updateInfo: updateInfo,
+        profiles: profiles,
         isLoading: false,
       });
     } catch (e) {
-      console.error('Failed to load data:', e);
+      console.error('[Store] Failed to load initial data:', e);
       set({ isLoading: false });
     }
   },
 
-  fetchEpisodesForAnime: async (slug: string) => {
-    set({ isLoadingEpisodes: true, activeEpisodes: [] });
+  refreshData: async () => {
     try {
-      const episodes = await StorageAdapter.getEpisodes(slug);
-      set({ activeEpisodes: episodes, isLoadingEpisodes: false });
+      const profiles = await StorageAdapter.getProfiles();
+      set({ profiles });
     } catch (e) {
-      console.error(`Failed to load episodes for ${slug}:`, e);
-      set({ activeEpisodes: [], isLoadingEpisodes: false });
+      console.error('[Store] Failed to refresh data:', e);
     }
   },
 
-  clearActiveEpisodes: () => {
-    set({ activeEpisodes: [] });
-  },
+  // --- Selection Logic ---
 
   setSelectMode: (active: boolean) => {
     set({
       isSelectMode: active,
-      selectedSlugs: new Set(),
-      selectedHistoryKeys: new Set(),
+      selectedUserIds: new Set(), // Clear selection when switching modes
     });
   },
 
-  toggleSelect: (slug: string) => {
-    const prev = get().selectedSlugs;
+  toggleSelect: (userId: string) => {
+    const prev = get().selectedUserIds;
     const next = new Set(prev);
-    if (next.has(slug)) next.delete(slug);
-    else next.add(slug);
-    set({ selectedSlugs: next });
-  },
-
-  toggleSelectHistory: (episodeSlug: string) => {
-    const prev = get().selectedHistoryKeys || new Set();
-    const next = new Set(prev);
-    if (next.has(episodeSlug)) next.delete(episodeSlug);
-    else next.add(episodeSlug);
-    set({ selectedHistoryKeys: next });
-  },
-
-  selectAll: (slugs: string[]) => {
-    const currentColl = get().selectedSlugs;
-    if (currentColl.size > 0 || slugs.length === Object.keys(get().library).length) {
-      const currentSize = currentColl.size;
-      if (currentSize === slugs.length && slugs.length > 0) {
-        set({ selectedSlugs: new Set() });
-      } else {
-        set({ selectedSlugs: new Set(slugs) });
-      }
+    if (next.has(userId)) {
+      next.delete(userId);
     } else {
-      set({ selectedSlugs: new Set(slugs) });
+      next.add(userId);
     }
+    set({ selectedUserIds: next });
   },
 
-  selectAllHistory: (ids: string[]) => {
-    const current = get().selectedHistoryKeys;
-    if (current.size === ids.length && ids.length > 0) {
-      set({ selectedHistoryKeys: new Set() });
-    } else {
-      set({ selectedHistoryKeys: new Set(ids) });
-    }
+  selectAll: () => {
+    const allIds = Object.keys(get().profiles);
+    set({ selectedUserIds: new Set(allIds) });
   },
 
-  deleteSelected: async () => {
-    const slugs = Array.from(get().selectedSlugs);
-    if (slugs.length > 0) {
-      if (confirm(`Delete ${slugs.length} selected anime?`)) {
-        await StorageAdapter.removeAnime(slugs);
-        set({ selectedSlugs: new Set(), isSelectMode: false });
+  deselectAll: () => {
+    set({ selectedUserIds: new Set() });
+  },
+
+  deleteSelectedProfiles: async () => {
+    const ids = Array.from(get().selectedUserIds);
+    if (ids.length === 0) return;
+
+    if (confirm(`Are you sure you want to stop tracking ${ids.length} users? This will delete their history.`)) {
+      for (const id of ids) {
+        await StorageAdapter.removeProfile(id);
       }
-    }
-  },
-
-  deleteSelectedHistory: async () => {
-    const keys = Array.from(get().selectedHistoryKeys);
-    if (keys.length > 0) {
-      if (confirm(`Delete ${keys.length} selected history items?`)) {
-        await StorageAdapter.removeHistory(keys);
-        set({ selectedHistoryKeys: new Set(), isSelectMode: false });
-      }
+      
+      const currentProfiles = { ...get().profiles };
+      ids.forEach(id => delete currentProfiles[id]);
+      
+      set({ 
+        profiles: currentProfiles,
+        selectedUserIds: new Set(),
+        isSelectMode: false 
+      });
     }
   },
 
   clearAllData: async () => {
-    if (confirm('WARNING: All data will be deleted. Continue?')) {
+    if (confirm('WARNING: This will delete ALL tracked profiles and history. This action cannot be undone.')) {
       await StorageAdapter.clearAll();
       set({
-        library: {},
-        history: [],
-        schedule: null,
-        activeEpisodes: [],
-        updateInfo: { available: false, version: '', url: '', lastChecked: 0 },
+        profiles: {},
+        selectedUserIds: new Set(),
+        isSelectMode: false,
+        viewingProfileId: null
       });
     }
   },
+
+  // --- Navigation Logic ---
+
+  openDetailView: (userId: string) => {
+    set({ viewingProfileId: userId });
+  },
+
+  closeDetailView: () => {
+    set({ viewingProfileId: null });
+  },
+
+  // --- Backup Logic ---
+
+  exportBackup: async () => {
+    return await StorageAdapter.exportData();
+  },
+
+  importBackup: async (jsonString: string) => {
+    const success = await StorageAdapter.importData(jsonString);
+    if (success) {
+      await get().refreshData();
+    }
+    return success;
+  }
 }));
 
+// --- Reactivity: Listen for changes in Chrome Storage ---
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') {
-    const updates: Partial<AppState> = {};
-
-    if (changes[STORAGE_KEYS.COLLECTION]) {
-      updates.library = (changes[STORAGE_KEYS.COLLECTION].newValue as Record<string, Anime>) || {};
-    }
-    if (changes[STORAGE_KEYS.HISTORY]) {
-      updates.history = (changes[STORAGE_KEYS.HISTORY].newValue as WatchLog[]) || [];
-    }
-    if (changes[STORAGE_KEYS.SCHEDULE]) {
-      updates.schedule = (changes[STORAGE_KEYS.SCHEDULE].newValue as ScheduleState) || null;
-    }
-    if (changes[STORAGE_KEYS.UPDATE_INFO]) {
-      updates.updateInfo = changes[STORAGE_KEYS.UPDATE_INFO].newValue as UpdateInfo;
-    }
-
-    if (Object.keys(updates).length > 0) {
-      useStore.setState(updates);
+    if (changes[STORAGE_KEYS.PROFILES]) {
+      const newProfiles = changes[STORAGE_KEYS.PROFILES].newValue as Record<string, TrackedProfile>;
+      useStore.setState({ profiles: newProfiles || {} });
     }
   }
 });

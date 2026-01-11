@@ -7,6 +7,7 @@
 
 ## ✨ Features
 
+
 ### 🎯 Automated Tracking
 - **Smart Detection**: Automatically detects when you visit an episode page and logs it to your history.
 - **Progress Sync**: Updates the "Last Watched" status for specific anime in your collection immediately.

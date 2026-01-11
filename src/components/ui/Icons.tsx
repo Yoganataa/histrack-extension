@@ -1,36 +1,49 @@
 import {
-  Library,
+  Users,
   Clock,
   Trash2,
   Search,
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Play,
   Check,
   CheckSquare,
   Square,
   AlertTriangle,
-  Film,
-  CalendarDays,
   RefreshCw,
   X,
+  Settings,
+  Download,
+  Upload,
+  UserX,
+  UserPlus
 } from 'lucide-react';
 
 export const Icons = {
-  Library,
+  Collection: Users,
   History: Clock,
-  Schedule: CalendarDays,
-
+  
+  // Actions
   Delete: Trash2,
   Search,
   Back: ChevronLeft,
-  Play,
+  Down: ChevronDown,
+  Up: ChevronUp,
   Refresh: RefreshCw,
   Close: X,
+  Settings,
+  Export: Download,
+  Import: Upload,
 
+  // Status/Feedback
   Check,
   CheckSquare,
   Uncheck: Square,
-
   Warning: AlertTriangle,
-  Episodes: Film,
+  
+  // Logic
+  Added: UserPlus,
+  Removed: UserX,
+  Scrape: Play
 };

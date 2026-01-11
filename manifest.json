@@ -1,26 +1,26 @@
 {
   "manifest_version": 3,
-  "name": "Histrack - History Tracker",
+  "name": "Stalblox - Roblox Friends Tracker",
   "version": "0.0.1",
-  "description": "Lacak riwayat tontonan dan jadwal rilis anime di Otakudesu secara otomatis.",
+  "description": "Track, store, and compare Roblox friend lists over time.",
   "action": {
     "default_popup": "index.html",
-    "default_title": "Histrack"
+    "default_title": "Stalblox"
   },
   "icons": {
     "16": "icon-16.png",
     "48": "icon-48.png",
     "128": "icon-128.png"
   },
-  "permissions": ["storage", "alarms", "offscreen"],
-  "host_permissions": ["https://otakudesu.best/*", "https://api.github.com/*"],
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.roblox.com/*"],
   "background": {
     "service_worker": "src/background/index.ts",
     "type": "module"
   },
   "content_scripts": [
     {
-      "matches": ["https://otakudesu.best/episode/*", "https://otakudesu.best/anime/*"],
+      "matches": ["https://www.roblox.com/users/*/friends*", "https://www.roblox.com/users/*/profile*"],
       "js": ["src/content/index.ts"],
       "run_at": "document_idle"
     }
@@ -28,7 +28,7 @@
   "web_accessible_resources": [
     {
       "resources": ["histrack.svg"],
-      "matches": ["https://otakudesu.best/*"]
+      "matches": ["https://www.roblox.com/*"]
     }
   ]
 }

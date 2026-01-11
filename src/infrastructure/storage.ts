@@ -1,147 +1,133 @@
-import type { Anime, WatchLog, ScheduleState, UpdateInfo, Episode } from '../domain/models';
+import type { TrackedProfile, FriendSnapshot, RobloxUser } from '../domain/models';
 import { STORAGE_KEYS } from '../domain/models';
 
 export const StorageAdapter = {
-  getLibrary: async (): Promise<Record<string, Anime>> => {
-    const result = await chrome.storage.local.get(STORAGE_KEYS.COLLECTION);
-    return (result[STORAGE_KEYS.COLLECTION] as Record<string, Anime>) || {};
+  /**
+   * Retrieves all tracked profiles from local storage.
+   */
+  getProfiles: async (): Promise<Record<string, TrackedProfile>> => {
+    const result = await chrome.storage.local.get(STORAGE_KEYS.PROFILES);
+    return (result[STORAGE_KEYS.PROFILES] as Record<string, TrackedProfile>) || {};
   },
 
-  getEpisodes: async (slug: string): Promise<Episode[]> => {
-    const key = `episodes_${slug}`;
-    const result = await chrome.storage.local.get(key);
-    return (result[key] as Episode[]) || [];
+  /**
+   * Retrieves a single profile by User ID.
+   */
+  getProfile: async (userId: string): Promise<TrackedProfile | null> => {
+    const profiles = await StorageAdapter.getProfiles();
+    return profiles[userId] || null;
   },
 
-  getHistory: async (): Promise<WatchLog[]> => {
-    const result = await chrome.storage.local.get(STORAGE_KEYS.HISTORY);
-    return (result[STORAGE_KEYS.HISTORY] as WatchLog[]) || [];
+  /**
+   * Saves or Updates a tracked profile metadata (User info).
+   * Does not overwrite snapshots unless explicitly handled.
+   */
+  upsertProfileMetadata: async (user: RobloxUser): Promise<void> => {
+    const profiles = await StorageAdapter.getProfiles();
+    const existing = profiles[user.userId];
+
+    if (existing) {
+      // Update metadata only, keep snapshots
+      profiles[user.userId] = {
+        ...existing,
+        user: { ...existing.user, ...user }, // Merge new user data
+      };
+    } else {
+      // Create new profile entry
+      profiles[user.userId] = {
+        user,
+        lastScraped: 0,
+        snapshots: []
+      };
+    }
+
+    await chrome.storage.local.set({ [STORAGE_KEYS.PROFILES]: profiles });
   },
 
-  getSchedule: async (): Promise<ScheduleState | null> => {
-    const result = await chrome.storage.local.get(STORAGE_KEYS.SCHEDULE);
-    return (result[STORAGE_KEYS.SCHEDULE] as ScheduleState) || null;
+  /**
+   * Adds a new Friend Snapshot to a specific user's history.
+   * Also updates the 'lastScraped' timestamp.
+   */
+  addSnapshot: async (userId: string, friends: RobloxUser[]): Promise<void> => {
+    const profiles = await StorageAdapter.getProfiles();
+    const profile = profiles[userId];
+
+    if (!profile) {
+      console.warn(`[Storage] Cannot add snapshot. Profile ${userId} not found.`);
+      return;
+    }
+
+    const timestamp = Date.now();
+    
+    // Create new snapshot
+    const newSnapshot: FriendSnapshot = {
+      id: timestamp.toString(),
+      timestamp,
+      friendCount: friends.length,
+      friends: friends.map(f => ({
+        // We persist minimal data for friends in snapshots to save space
+        // We keep IDs and names mostly. Status is transient but kept for point-in-time reference.
+        userId: f.userId,
+        username: f.username,
+        displayName: f.displayName,
+        avatarUrl: f.avatarUrl,
+        profileUrl: f.profileUrl,
+        isOnline: f.isOnline,
+        statusText: f.statusText
+      }))
+    };
+
+    // Add to history (at the beginning)
+    profile.snapshots.unshift(newSnapshot);
+    profile.lastScraped = timestamp;
+
+    // Limit history size (e.g., keep last 50 snapshots to prevent storage quotas issues)
+    if (profile.snapshots.length > 50) {
+      profile.snapshots = profile.snapshots.slice(0, 50);
+    }
+
+    await chrome.storage.local.set({ [STORAGE_KEYS.PROFILES]: profiles });
   },
 
-  getUpdateInfo: async (): Promise<UpdateInfo> => {
-    const result = await chrome.storage.local.get(STORAGE_KEYS.UPDATE_INFO);
-    return (
-      (result[STORAGE_KEYS.UPDATE_INFO] as UpdateInfo) || {
-        available: false,
-        version: '',
-        url: '',
-        lastChecked: 0,
-      }
-    );
+  /**
+   * Removes a profile and all its history from tracking.
+   */
+  removeProfile: async (userId: string): Promise<void> => {
+    const profiles = await StorageAdapter.getProfiles();
+    delete profiles[userId];
+    await chrome.storage.local.set({ [STORAGE_KEYS.PROFILES]: profiles });
   },
 
-  upsertAnime: async (slug: string, partialData: Partial<Anime>): Promise<void> => {
-    const library = await StorageAdapter.getLibrary();
-    const existing = library[slug];
+  /**
+   * Exports all data as a JSON string (for Backup functionality).
+   */
+  exportData: async (): Promise<string> => {
+    const profiles = await StorageAdapter.getProfiles();
+    return JSON.stringify(profiles, null, 2);
+  },
 
-    const metadataToSave: Anime = existing
-      ? {
-          ...existing,
-          ...partialData,
-          lastInteractAt: Date.now(),
-
-          episodes: undefined,
-        }
-      : {
-          slug,
-          title: partialData.title || 'Unknown Title',
-          coverUrl: partialData.coverUrl || '',
-          status: partialData.status || 'Unknown',
-          lastUpdated: Date.now(),
-          lastWatchedEpisode: partialData.lastWatchedEpisode || '',
-          lastWatchedUrl: partialData.lastWatchedUrl || '',
-          lastInteractAt: Date.now(),
-          totalEpisodes: partialData.totalEpisodes || 0,
-          episodes: undefined,
-        };
-
-    delete metadataToSave.episodes;
-
-    library[slug] = metadataToSave;
-    await chrome.storage.local.set({ [STORAGE_KEYS.COLLECTION]: library });
-
-    if (partialData.episodes && partialData.episodes.length > 0) {
-      const episodeKey = `episodes_${slug}`;
-      await chrome.storage.local.set({ [episodeKey]: partialData.episodes });
+  /**
+   * Imports data from a JSON string.
+   * Merges with existing data by default or overwrites based on strategy.
+   */
+  importData: async (jsonString: string): Promise<boolean> => {
+    try {
+      const parsed = JSON.parse(jsonString);
+      // Basic validation: check if it looks like a record of profiles
+      if (typeof parsed !== 'object') return false;
+      
+      // We overwrite for simplicity in this version, but you could merge
+      await chrome.storage.local.set({ [STORAGE_KEYS.PROFILES]: parsed });
+      return true;
+    } catch (e) {
+      console.error('[Storage] Import failed:', e);
+      return false;
     }
   },
 
-  logHistory: async (log: WatchLog): Promise<void> => {
-    const history = await StorageAdapter.getHistory();
-    const filteredHistory = history.filter((h) => h.episodeSlug !== log.episodeSlug);
-    filteredHistory.unshift(log);
-
-    if (filteredHistory.length > 300) {
-      filteredHistory.length = 300;
-    }
-
-    await chrome.storage.local.set({ [STORAGE_KEYS.HISTORY]: filteredHistory });
-  },
-
-  saveSchedule: async (schedule: ScheduleState): Promise<void> => {
-    await chrome.storage.local.set({ [STORAGE_KEYS.SCHEDULE]: schedule });
-  },
-
-  saveUpdateInfo: async (info: UpdateInfo): Promise<void> => {
-    await chrome.storage.local.set({ [STORAGE_KEYS.UPDATE_INFO]: info });
-  },
-
-  removeAnime: async (slugs: string[]): Promise<void> => {
-    const library = await StorageAdapter.getLibrary();
-
-    const keysToRemove: string[] = [];
-
-    slugs.forEach((s) => {
-      delete library[s];
-      keysToRemove.push(`episodes_${s}`);
-    });
-
-    await chrome.storage.local.set({ [STORAGE_KEYS.COLLECTION]: library });
-
-    await chrome.storage.local.remove(keysToRemove);
-  },
-
-  removeHistory: async (episodeSlugs: string[]) => {
-    const history = await StorageAdapter.getHistory();
-    const library = await StorageAdapter.getLibrary();
-    const slugsToRemove = new Set(episodeSlugs);
-
-    const newHistory = history.filter((h) => !slugsToRemove.has(h.episodeSlug));
-
-    const affectedAnimeSlugs = new Set<string>();
-    history.forEach((h) => {
-      if (slugsToRemove.has(h.episodeSlug)) {
-        affectedAnimeSlugs.add(h.animeSlug);
-      }
-    });
-
-    affectedAnimeSlugs.forEach((animeSlug) => {
-      const anime = library[animeSlug];
-      if (!anime) return;
-
-      const latestLog = newHistory.find((h) => h.animeSlug === animeSlug);
-
-      if (latestLog) {
-        anime.lastWatchedEpisode = latestLog.episodeTitle;
-        anime.lastWatchedUrl = latestLog.url;
-        anime.lastInteractAt = latestLog.lastWatchedAt;
-      } else {
-        anime.lastWatchedEpisode = '';
-        anime.lastWatchedUrl = '';
-      }
-    });
-
-    await Promise.all([
-      chrome.storage.local.set({ [STORAGE_KEYS.HISTORY]: newHistory }),
-      chrome.storage.local.set({ [STORAGE_KEYS.COLLECTION]: library }),
-    ]);
-  },
-
+  /**
+   * Clears all extension data.
+   */
   clearAll: async (): Promise<void> => {
     await chrome.storage.local.clear();
   },

@@ -1,180 +1,156 @@
-import { getSlug, extractEpisodeNumber } from '../utils/formatting';
-import type {
-  Anime,
-  WatchLog,
-  Episode,
-  ScheduleState,
-  DayName,
-  ScheduleAnime,
-} from '../domain/models';
+// src/infrastructure/scraper.ts
+import { extractRobloxUserId } from '../utils/formatting';
+import type { RobloxUser } from '../domain/models';
 
-const queryText = (parent: Document | Element, selectors: string[]): string => {
-  for (const s of selectors) {
-    const el = parent.querySelector(s);
-    if (el && el.textContent) return el.textContent.trim();
-  }
-  return '';
+/**
+ * Helper to safely extract text content from a DOM element.
+ */
+const getText = (parent: Element | Document, selector: string): string => {
+  const el = parent.querySelector(selector);
+  return el?.textContent?.trim() || '';
+};
+
+/**
+ * Helper to extract an attribute.
+ */
+const getAttr = (parent: Element | Document, selector: string, attr: string): string => {
+  const el = parent.querySelector(selector);
+  return el?.getAttribute(attr)?.trim() || '';
 };
 
 export const DomScraper = {
-  parseEpisodePage: (doc: Document) => {
-    const postTitle = queryText(doc, ['.posttl', '.entry-title', 'h1']);
-
-    const animeTitle = postTitle
-      .replace(/Episode\s+\d+(\.\d+)?.*$/i, '')
-      .replace(/Subtitle Indonesia/i, '')
-      .trim();
-
-    const allEpLink = doc.querySelector('.flir a[href*="/anime/"]');
-    const animeUrl = allEpLink?.getAttribute('href') || '';
-    const parentSlug = getSlug(animeUrl);
-
-    if (!parentSlug) {
-      console.warn('[Histrack] Failed to find parent slug. Scraper might need an update.');
-    }
-
-    const episodeTitleMatch = postTitle.match(/(Episode\s+\d+(\.\d+)?)/i);
-    const episodeTitle = episodeTitleMatch ? episodeTitleMatch[0] : 'Episode ?';
-
-    const coverUrl =
-      doc.querySelector('.cukder img')?.getAttribute('src') ||
-      doc.querySelector('.fotoanime img')?.getAttribute('src') ||
-      doc.querySelector('meta[property="og:image"]')?.getAttribute('content') ||
-      '';
-
-    const currentUrl = window.location.href;
-    const episodeSlug = getSlug(currentUrl);
-
-    return {
-      animeUpdate: {
-        slug: parentSlug,
-        title: animeTitle,
-        coverUrl,
-        lastWatchedEpisode: episodeTitle,
-        lastWatchedUrl: currentUrl,
-        lastInteractAt: Date.now(),
-      } as Partial<Anime>,
-
-      watchLog: {
-        animeSlug: parentSlug,
-        animeTitle,
-        animeCover: coverUrl,
-        episodeSlug,
-        episodeTitle,
-        url: currentUrl,
-        lastWatchedAt: Date.now(),
-      } as WatchLog,
-    };
+  /**
+   * Mengambil User ID dari URL saat ini.
+   */
+  getUserIdFromUrl: (): string | null => {
+    return extractRobloxUserId(window.location.href);
   },
 
-  parseDetailPage: (doc: Document) => {
-    const currentUrl = window.location.href;
-    const slug = getSlug(currentUrl);
+  /**
+   * Mengecek apakah tombol Next (kanan) ada dan bisa diklik.
+   */
+  getNextButton: (doc: Document): HTMLButtonElement | null => {
+    // Selector berdasarkan HTML: <button class="btn-generic-right-sm">
+    const btn = doc.querySelector('button.btn-generic-right-sm') as HTMLButtonElement;
 
-    const title = queryText(doc, ['.jdlrx h1', '.posttl', 'h1'])
-      .replace('Subtitle Indonesia', '')
-      .trim();
+    // Tombol ada DAN tidak memiliki atribut disabled
+    if (btn && !btn.hasAttribute('disabled') && !btn.classList.contains('disabled')) {
+      return btn;
+    }
+    return null;
+  },
 
-    const coverUrl = doc.querySelector('.fotoanime img')?.getAttribute('src') || '';
+  /**
+   * Parsing hanya LIST teman yang sedang tampil di layar saat ini.
+   * Logic penggabungan (pagination) ada di content script.
+   */
+  parseVisibleFriends: (doc: Document): RobloxUser[] => {
+    const friends: RobloxUser[] = [];
+    // Selector berdasarkan HTML: <li class="list-item avatar-card">
+    const friendCards = doc.querySelectorAll('li.list-item.avatar-card');
 
-    let status: 'Ongoing' | 'Completed' | 'Unknown' = 'Unknown';
-    const infoParagraphs = Array.from(doc.querySelectorAll('.infozingle p'));
-    infoParagraphs.forEach((p) => {
-      const text = p.textContent || '';
-      if (text.includes('Status')) {
-        if (text.toLowerCase().includes('ongoing')) status = 'Ongoing';
-        else if (text.toLowerCase().includes('completed')) status = 'Completed';
-      }
-    });
+    friendCards.forEach((card) => {
+      // ID ada di atribut <li id="123">
+      const id = card.id || card.getAttribute('id');
+      if (!id) return;
 
-    const episodes: Episode[] = [];
-    const episodeLists = doc.querySelectorAll('.episodelist');
+      // Avatar: <span class="thumbnail-2d-container ..."><img src="...">
+      const avatarUrl = getAttr(card, '.avatar-card-image img', 'src');
 
-    episodeLists.forEach((list) => {
-      const titleEl = list.querySelector('.monktit');
-      const listTitle = titleEl?.textContent?.toLowerCase() || '';
+      // Display Name: <div class="avatar-name-container"><a ...>Name</a>
+      const displayName = getText(card, '.avatar-name');
 
-      if (listTitle.includes('batch')) {
-        return;
-      }
+      // Username & Status ada di .avatar-card-label
+      // Label 1: @Username
+      // Label 2: Status (Offline/Online)
+      let username = '';
+      let statusText = 'Offline';
+      let isOnline = false;
 
-      const listItems = list.querySelectorAll('ul li');
-
-      listItems.forEach((li) => {
-        const anchor = li.querySelector('a');
-        const url = anchor?.getAttribute('href') || '';
-        const epTitle = anchor?.textContent?.trim() || '';
-
-        if (url && epTitle) {
-          if (
-            url.includes('/batch/') ||
-            epTitle.toLowerCase().includes('[batch]') ||
-            epTitle.toLowerCase().includes(' batch ')
-          ) {
-            return;
-          }
-
-          episodes.push({
-            slug: getSlug(url),
-            title: epTitle,
-            url,
-            number: extractEpisodeNumber(epTitle),
-          });
+      const labels = card.querySelectorAll('.avatar-card-label');
+      labels.forEach((label) => {
+        const text = label.textContent?.trim() || '';
+        if (text.startsWith('@')) {
+          username = text.replace('@', '');
+        } else {
+          // Asumsi label yang tidak mulai dengan @ adalah status
+          statusText = text;
         }
+      });
+
+      // Cek status icon jika text status ambigu
+      // <div class="avatar-status"><span class="icon-online">...
+      const statusIcon = card.querySelector('.avatar-status span');
+      if (statusIcon) {
+        if (statusIcon.classList.contains('icon-online')) {
+          isOnline = true;
+          statusText = 'Online';
+        } else if (statusIcon.classList.contains('icon-game')) {
+          isOnline = true;
+          statusText = 'In Game';
+        } else if (statusIcon.classList.contains('icon-studio')) {
+          isOnline = true;
+          statusText = 'In Studio';
+        }
+      }
+
+      // Fallback status text check
+      if (statusText === 'Online' || statusText === 'In Game') {
+        isOnline = true;
+      }
+
+      const profileUrl = getAttr(card, '.avatar-card-link', 'href');
+
+      friends.push({
+        userId: id,
+        username: username || displayName,
+        displayName,
+        avatarUrl,
+        profileUrl: profileUrl.startsWith('http')
+          ? profileUrl
+          : `https://www.roblox.com${profileUrl}`,
+        isOnline,
+        statusText,
       });
     });
 
-    return {
-      slug,
-      title,
-      coverUrl,
-      status,
-      episodes,
-      totalEpisodes: episodes.length,
-      lastInteractAt: Date.now(),
-    } as Partial<Anime>;
+    return friends;
   },
 
-  parseSchedulePage: (doc: Document): ScheduleState => {
-    const days: Record<string, ScheduleAnime[]> = {};
+  /**
+   * Parsing halaman profil utama untuk mendapatkan metadata Cover/Header.
+   * (Hanya dijalankan jika data belum ada di cache atau sedang di halaman profil).
+   */
+  parseProfileHeader: (doc: Document): RobloxUser | null => {
+    const userId = extractRobloxUserId(window.location.href);
+    if (!userId) return null;
 
-    const dayBlocks = doc.querySelectorAll('.kglist321');
+    // Selector Header Profile Roblox
+    // Mencoba beberapa kemungkinan selector karena Roblox sering update UI
+    const displayName =
+      getText(doc, '.profile-display-name') ||
+      getText(doc, '.profile-header-names .text-heading-large') ||
+      getText(doc, 'h1.profile-name');
 
-    dayBlocks.forEach((block) => {
-      const dayHeader = block.querySelector('h2');
-      const rawDayName = dayHeader?.textContent?.trim() || '';
+    const usernameRaw =
+      getText(doc, '.profile-username') ||
+      getText(doc, '.profile-header-username') ||
+      getText(doc, '.profile-display-name'); // Fallback
 
-      const validDays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu', 'Random'];
-      const dayName = validDays.find(
-        (d) => d.toLowerCase() === rawDayName.toLowerCase()
-      ) as DayName;
+    const username = usernameRaw.replace('@', '').trim();
 
-      if (dayName) {
-        const animeList: ScheduleAnime[] = [];
-        const links = block.querySelectorAll('ul li a');
-
-        links.forEach((link) => {
-          const url = link.getAttribute('href') || '';
-          const title = link.textContent?.trim() || '';
-
-          if (url && title) {
-            animeList.push({
-              title,
-              url,
-              slug: getSlug(url),
-            });
-          }
-        });
-
-        if (animeList.length > 0) {
-          days[dayName] = animeList;
-        }
-      }
-    });
+    const avatarUrl =
+      getAttr(doc, '.profile-avatar-image img', 'src') ||
+      getAttr(doc, '.thumbnail-span img', 'src');
 
     return {
-      lastSyncedAt: Date.now(),
-      days: days as Record<DayName, ScheduleAnime[]>,
+      userId,
+      username,
+      displayName,
+      avatarUrl,
+      profileUrl: window.location.href,
+      isOnline: false, // Default for target user header
+      statusText: '',
     };
   },
 };

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roblox Connection Scraper - Final Corrected Prototype</title>
+<style>
+  /* =========================================
+     1. DESIGN SYSTEM VARIABLES & BASE STYLES
+     ========================================= */
+  :root {
+    --bg-app: #0a0a0a;
+    --bg-panel: rgba(24, 24, 32, 0.75);
+    --bg-sheet: rgba(20, 20, 25, 0.98);
+    --bg-panel-hover: rgba(40, 40, 50, 0.85);
+    --accent: #6C63FF;
+    --accent-hover: #534bd1;
+    --text-primary: #ffffff;
+    --text-secondary: #a0a0a0;
+    --text-muted: #555555;
+    --success: #4ade80;
+    --danger: #f87171;
+    
+    --backdrop-blur: blur(16px);
+    --border-light: 1px solid rgba(255, 255, 255, 0.08);
+    --border-accent: 1px solid rgba(108, 99, 255, 0.3);
+    --radius-md: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #222;
+    display: flex; justify-content: center; align-items: center; height: 100vh;
+    color: var(--text-primary);
+  }
+
+  #app-container {
+    width: 380px; height: 600px;
+    background-color: var(--bg-app);
+    border-radius: var(--radius-md);
+    overflow: hidden; position: relative;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+    display: flex; flex-direction: column;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+  .text-accent { color: var(--accent); } .text-success { color: var(--success); } .text-danger { color: var(--danger); }
+  .frosted-panel { background: var(--bg-panel); backdrop-filter: var(--backdrop-blur); -webkit-backdrop-filter: var(--backdrop-blur); border: var(--border-light); border-radius: var(--radius-md); padding: 16px; }
+  .btn { padding: 10px 16px; border-radius: var(--radius-sm); border: none; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 14px; }
+  .btn-accent { background: var(--accent); color: white; } .btn-accent:hover { background: var(--accent-hover); }
+  .btn-full { width: 100%; padding: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;}
+  .btn-large-cta { width: 100%; padding: 16px; font-size: 16px; margin-top: 20px; }
+  .btn-outline-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+
+  /* =========================================
+     2. NAVIGATION & LAYOUT
+     ========================================= */
+  .nav-header { display: flex; align-items: center; padding: 0 16px; height: 60px; border-bottom: var(--border-light); background: rgba(10, 10, 10, 0.8); backdrop-filter: var(--backdrop-blur); z-index: 10; flex-shrink: 0; }
+  .nav-tabs { display: flex; gap: 24px; flex-grow: 1; justify-content: center; }
+  .nav-item { color: var(--text-secondary); font-weight: 600; font-size: 13px; cursor: pointer; padding: 18px 0; position: relative; letter-spacing: 0.5px; }
+  .nav-item.active { color: var(--accent); }
+  .nav-item.active::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: var(--accent); border-radius: 3px 3px 0 0; box-shadow: 0 -2px 8px rgba(108, 99, 255, 0.5); }
+  .back-btn { margin-right: 16px; cursor: pointer; font-size: 20px; position: absolute; left: 16px; padding: 4px;}
+  .nav-title { font-weight: 600; flex-grow: 1; text-align: center; margin-right: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .content-area { flex: 1; overflow-y: auto; padding: 16px; position: relative; }
+  .view-container { display: none; animation: fadeIn 0.25s ease-in-out; } .view-container.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* =========================================
+     3. COMPONENTS
+     ========================================= */
+  .search-bar-container { margin-bottom: 16px; position: relative; }
+  .search-input { width: 100%; padding: 10px 16px 10px 38px; background: var(--bg-panel); border: var(--border-light); border-radius: var(--radius-sm); color: var(--text-primary); outline: none; font-size: 13px;}
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px;}
+
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .user-card { height: 180px; border-radius: var(--radius-md); overflow: hidden; position: relative; cursor: pointer; border: var(--border-light); background-size: cover; background-position: center top; transition: transform 0.2s; }
+  .user-card:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+  .card-overlay-frosted { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(15, 15, 20, 0.85); backdrop-filter: blur(8px); padding: 12px; border-top: var(--border-light); }
+  .stats-mini { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+
+  .history-list { display: flex; flex-direction: column; gap: 10px; }
+  .history-item { display: flex; align-items: center; gap: 12px; padding: 12px; transition: background 0.2s; cursor: pointer; }
+  .history-item:hover { background: var(--bg-panel-hover); }
+  
+  .avatar-large { width: 70px; height: 70px; border-radius: 50%; border: 2px solid var(--bg-panel); }
+  .avatar-small { width: 36px; height: 36px; border-radius: 50%; }
+  .avatar-nano { width: 28px; height: 28px; border-radius: 50%; }
+
+  /* Detail View Components */
+  .user-header { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
+  .comparison-section { border: var(--border-accent); margin-bottom: 24px; background: rgba(108, 99, 255, 0.05); padding: 0; overflow: hidden;}
+  .comparison-summary { padding: 16px; text-align: center; }
+  .comparison-selectors { display: flex; gap: 8px; margin-bottom: 20px; justify-content: center; align-items: center;}
+  .select-input { padding: 6px 10px; background: rgba(0,0,0,0.3); border: var(--border-light); color: var(--text-primary); border-radius: var(--radius-sm); outline: none; cursor: pointer; font-size: 12px;}
+  .hero-delta-container { display: flex; flex-direction: column; align-items: center; padding-bottom: 8px; }
+  .hero-delta-value { font-size: 36px; font-weight: 800; line-height: 1; display: flex; align-items: center; gap: 8px;}
+  .hero-delta-label { font-size: 12px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px;}
+
+  .segmented-tabs { display: flex; background: rgba(0,0,0,0.2); border-top: var(--border-light); border-bottom: var(--border-light); }
+  .segment-tab { flex: 1; text-align: center; padding: 12px; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; transition: all 0.2s; }
+  .segment-tab:hover { background: rgba(255,255,255,0.05); }
+  .segment-tab.active-add { color: var(--success); background: rgba(74, 222, 128, 0.1); border-bottom: 2px solid var(--success); }
+  .segment-tab.active-remove { color: var(--danger); background: rgba(248, 113, 113, 0.1); border-bottom: 2px solid var(--danger); }
+  .changes-list-container { max-height: 220px; overflow-y: auto; background: rgba(0,0,0,0.1); }
+  .compact-user-list { list-style: none; }
+  .compact-user-item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer;}
+  .compact-user-item:hover { background: var(--bg-panel-hover); }
+  .compact-name { font-size: 13px; font-weight: 500; } .compact-handle { font-size: 11px; color: var(--text-secondary); }
+
+  .empty-history-cta { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 24px; border: 2px dashed var(--border-accent); background: rgba(108, 99, 255, 0.03); }
+  .cta-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.8; }
+  .cta-title { font-size: 20px; font-weight: bold; margin-bottom: 8px; }
+  .cta-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
+
+  /* FAB & Bottom Sheet */
+  .fab-btn { position: absolute; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: white; border: none; font-size: 24px; box-shadow: 0 8px 20px rgba(108, 99, 255, 0.4); cursor: pointer; z-index: 50; display: flex; align-items: center; justify-content: center; transition: transform 0.2s, background 0.2s; } .fab-btn:hover { background: var(--accent-hover); transform: scale(1.05); } .fab-btn:active { transform: scale(0.95); }
+  .menu-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; } .menu-overlay.active { opacity: 1; pointer-events: auto; }
+  .bottom-sheet-menu { position: absolute; bottom: 0; left: 0; width: 100%; background: var(--bg-sheet); backdrop-filter: var(--backdrop-blur); -webkit-backdrop-filter: var(--backdrop-blur); border-top: var(--border-light); border-radius: 24px 24px 0 0; padding: 8px 20px 30px 20px; z-index: 110; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); max-height: 80%; overflow-y: auto; } .bottom-sheet-menu.active { transform: translateY(0); }
+  .sheet-handle-bar { width: 40px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; margin: 8px auto 20px auto; }
+  .sheet-header-title { font-size: 18px; font-weight: bold; margin-bottom: 20px; text-align: center; }
+  .settings-group { margin-bottom: 24px; } .settings-title { font-size: 14px; color: var(--text-secondary); margin-bottom: 12px; font-weight: 600;} .settings-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: var(--border-light); }
+</style>
+</head>
+<body>
+
+<div id="app-container">
+  <div class="nav-header" id="root-nav">
+    <div class="nav-tabs">
+      <div class="nav-item active" onclick="switchView('collection', this)">COLLECTION</div>
+      <div class="nav-item" onclick="switchView('history-global', this)">HISTORY</div>
+    </div>
+  </div>
+  <div class="nav-header" id="detail-nav" style="display: none;">
+    <div class="back-btn" onclick="backToCollection()">←</div>
+    <div class="nav-title">User Details</div>
+  </div>
+  <div class="nav-header" id="snapshot-nav" style="display: none;">
+    <div class="back-btn" onclick="backToDetail()">←</div>
+    <div class="nav-title" id="snapshot-title">Snapshot View</div>
+  </div>
+
+
+  <div class="content-area">
+    
+    <div id="view-collection" class="view-container active">
+      <div class="search-bar-container"><span class="search-icon">🔍</span><input type="text" class="search-input" placeholder="Search tracked users..."></div>
+      <div class="card-grid">
+        <div class="user-card" onclick="showUserDetail('existing')" style="background-image: url('https://tr.rbxcdn.com/30c810893865ba576b20b476e308de36/420/420/Avatar/Png')">
+          <div class="card-overlay-frosted"><div style="font-weight: bold;">Builderman</div><div class="stats-mini">Conn: 1.5k | Foll: 980k</div><button class="btn btn-accent" style="width:100%; margin-top:8px;">View Details</button></div>
+        </div>
+        <div class="user-card" onclick="showUserDetail('new')" style="background-image: url('https://tr.rbxcdn.com/5533936158944955283/420/420/Avatar/Png')">
+          <div class="card-overlay-frosted"><div style="font-weight: bold;">NewUser_123</div><div class="stats-mini">Conn: - | Foll: -</div><button class="btn btn-accent" style="width:100%; margin-top:8px;">Scrape Connections</button></div>
+        </div>
+      </div>
+    </div>
+
+
+    <div id="view-detail" class="view-container">
+      <div class="frosted-panel user-header">
+        <img src="" class="avatar-large" id="detail-avatar">
+        <div><div style="font-size: 18px; font-weight: bold;" id="detail-name">Username</div><div style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">Last Scrape: <span class="text-accent" id="detail-last-scrape">Never</span></div></div>
+      </div>
+
+      <div id="detail-action-bar" style="margin-bottom: 20px; display: none;">
+        <button class="btn btn-accent btn-full" onclick="simulateScrapeProcess(this)"><span>▶ Fetch New Connections Snapshot</span></button>
+      </div>
+
+      <div id="detail-content-populated" style="display: none;">
+        <div class="frosted-panel comparison-section">
+           <div class="comparison-summary">
+             <div class="comparison-selectors"><select class="select-input"><option>Jan 07, 10:30</option></select><div style="align-self: center; color: var(--text-secondary); font-size: 12px;">vs</div><select class="select-input"><option>Jan 06, 09:00</option></select></div>
+             <div class="hero-delta-container"><div class="hero-delta-value text-success"><span>+12</span><span style="font-size: 28px;">↑</span></div><div class="hero-delta-label">Connections Changed</div></div>
+           </div>
+           <div class="segmented-tabs">
+             <div class="segment-tab active-add" onclick="toggleChangeList('add', this)">Added (12)</div>
+             <div class="segment-tab" onclick="toggleChangeList('remove', this)">Removed (0)</div>
+           </div>
+           <div class="changes-list-container">
+              <ul class="compact-user-list" id="list-added">
+                <li class="compact-user-item"><img src="https://tr.rbxcdn.com/5533936158944955283/420/420/Avatar/Png" class="avatar-nano"><div><div class="compact-name">RobloxFan_01</div><div class="compact-handle">@fan01</div></div></li>
+                <li class="compact-user-item"><img src="https://tr.rbxcdn.com/c3246651064054304717/420/420/Avatar/Png" class="avatar-nano"><div><div class="compact-name">BuilderGuy</div><div class="compact-handle">@builderguy</div></div></li>
+                <li class="compact-user-item" style="opacity: 0.5; padding: 8px 16px; font-size: 12px;">+ 10 others...</li>
+              </ul>
+              <ul class="compact-user-list" id="list-removed" style="display: none;">
+                <li class="compact-user-item" style="padding: 20px; justify-content: center; color: var(--text-secondary); font-size: 13px;">No connections removed in this period.</li>
+              </ul>
+           </div>
+        </div>
+        <h3 style="margin-bottom: 12px; font-size: 16px;">History Log</h3>
+        <div class="history-list">
+          <div class="frosted-panel history-item" onclick="showSnapshotFullList('Builderman', '2026-01-07 10:30', 1512)">
+            <div><div style="font-weight: 600;">2026-01-07 10:30</div><div style="font-size: 12px; color: var(--text-secondary);">Found 1,512 Connections. Click to view list.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="detail-content-empty" class="frosted-panel empty-history-cta" style="display: none;">
+        <div class="cta-icon">🗃️</div><div class="cta-title">Ready to fetch connections?</div><div class="cta-desc">No historical snapshots exist for this user yet.<br>Click below to create the initial baseline snapshot.</div>
+        <button class="btn btn-accent btn-large-cta" onclick="simulateScrapeProcess(this)">SCRAPE CONNECTIONS NOW</button>
+      </div>
+    </div>
+
+
+    <div id="view-snapshot-full" class="view-container">
+      <div class="search-bar-container"><span class="search-icon">🔍</span><input type="text" class="search-input" placeholder="Filter names..."></div>
+      <div class="frosted-panel" style="padding: 0; overflow: hidden;">
+        <div id="snapshot-subtitle" style="padding: 12px; border-bottom: var(--border-light); font-size: 13px; color: var(--text-secondary); background: rgba(0,0,0,0.2);">Showing connections from snapshot.</div>
+        <div style="max-height: 420px; overflow-y: auto;">
+           <ul class="compact-user-list">
+              <li class="compact-user-item"><img src="https://tr.rbxcdn.com/5533936158944955283/420/420/Avatar/Png" class="avatar-nano"><div><div class="compact-name">User_Alpha</div><div class="compact-handle">@alpha</div></div></li>
+              <li class="compact-user-item"><img src="https://tr.rbxcdn.com/c3246651064054304717/420/420/Avatar/Png" class="avatar-nano"><div><div class="compact-name">Beta_Gamer</div><div class="compact-handle">@beta</div></div></li>
+              <li class="compact-user-item" style="padding: 16px; text-align: center; color: var(--text-secondary); font-size: 12px;">... more users ...</li>
+            </ul>
+        </div>
+      </div>
+    </div>
+
+
+    <div id="view-history-global" class="view-container">
+       <div class="history-list">
+        <div class="frosted-panel history-item" onclick="showSnapshotFullList('@builderman', '2 hours ago', 1512)">
+          <img src="https://tr.rbxcdn.com/30c810893865ba576b20b476e308de36/420/420/Avatar/Png" class="avatar-small">
+          <div><div style="font-size: 14px;">Scraped <b>@builderman</b></div><div style="font-size: 12px; color: var(--text-secondary);">2 hours ago • Found 1,512 connections</div></div>
+        </div>
+        <div class="frosted-panel history-item" onclick="showSnapshotFullList('@newuser', 'Yesterday', 120)">
+          <img src="https://tr.rbxcdn.com/5533936158944955283/420/420/Avatar/Png" class="avatar-small">
+          <div><div style="font-size: 14px;">Scraped <b>@newuser</b></div><div style="font-size: 12px; color: var(--text-secondary);">Yesterday • Baseline created</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div> <button class="fab-btn" onclick="openMenu()">⚙️</button>
+  <div class="menu-overlay" onclick="closeMenu()"></div>
+  
+  <div class="bottom-sheet-menu" id="settings-menu">
+    <div class="sheet-handle-bar"></div>
+    <div class="sheet-header-title">Settings</div>
+    <div class="settings-group">
+      <div class="settings-title">Data Management</div>
+      <div class="settings-item">
+        <div><div style="font-weight: 600;">Export Backup</div><div style="font-size: 12px; color: var(--text-secondary);">Save all local data to JSON.</div></div>
+        <button class="btn btn-accent" style="padding: 6px 12px;">Download</button>
+      </div>
+      <div class="settings-item">
+        <div><div style="font-weight: 600;">Import Data</div><div style="font-size: 12px; color: var(--text-secondary);">Restore from backup file.</div></div>
+        <button class="btn" style="background: rgba(255,255,255,0.1); padding: 6px 12px;">Upload</button>
+      </div>
+      <div class="settings-item" style="border-top: var(--border-light); padding-top: 16px; margin-top: 8px;">
+        <div><div style="font-weight: 600; color: var(--danger);">Danger Zone</div><div style="font-size: 12px; color: var(--text-secondary);">Permanently delete all data.</div></div>
+        <button class="btn btn-outline-danger" style="padding: 6px 12px;">Reset All</button>
+      </div>
+    </div>
+    <div style="text-align: center; color: var(--text-secondary); font-size: 12px; margin-top: 30px;">Roblox Connection Scraper v1.0.0</div>
+  </div>
+
+</div> <script>
+  // Helper Navigasi
+  function setHeader(type) {
+    document.getElementById('root-nav').style.display = type === 'root' ? 'flex' : 'none';
+    document.getElementById('detail-nav').style.display = type === 'detail' ? 'flex' : 'none';
+    document.getElementById('snapshot-nav').style.display = type === 'snapshot' ? 'flex' : 'none';
+  }
+  function switchView(viewName) {
+    document.querySelectorAll('.view-container').forEach(el => el.classList.remove('active'));
+    document.getElementById('view-' + viewName).classList.add('active');
+  }
+
+  // Event Listeners Navigasi Utama
+  document.querySelectorAll('.nav-tabs .nav-item').forEach(item => {
+    item.addEventListener('click', function() {
+      document.querySelectorAll('.nav-tabs .nav-item').forEach(el => el.classList.remove('active'));
+      this.classList.add('active');
+      setHeader('root');
+    });
+  });
+  function backToCollection() {
+    setHeader('root'); switchView('collection');
+    document.querySelectorAll('.nav-tabs .nav-item').forEach(el => el.classList.remove('active'));
+    document.querySelector('.nav-tabs .nav-item:first-child').classList.add('active');
+  }
+
+  // Logika Detail View
+  function showUserDetail(userType) {
+    setHeader('detail');
+    if (userType === 'existing') {
+      document.getElementById('detail-name').innerText = "Builderman";
+      document.getElementById('detail-last-scrape').innerText = "2 hours ago";
+      document.getElementById('detail-avatar').src = "https://tr.rbxcdn.com/30c810893865ba576b20b476e308de36/420/420/Avatar/Png";
+      document.getElementById('detail-content-populated').style.display = 'block';
+      document.getElementById('detail-content-empty').style.display = 'none';
+      document.getElementById('detail-action-bar').style.display = 'block';
+    } else {
+      document.getElementById('detail-name').innerText = "NewUser_123";
+      document.getElementById('detail-last-scrape').innerText = "Never";
+      document.getElementById('detail-avatar').src = "https://tr.rbxcdn.com/5533936158944955283/420/420/Avatar/Png";
+      document.getElementById('detail-content-populated').style.display = 'none';
+      document.getElementById('detail-content-empty').style.display = 'flex';
+      document.getElementById('detail-action-bar').style.display = 'none';
+    }
+    switchView('detail');
+  }
+
+  // Logika Snapshot Full List (Deep Dive)
+  // FIX: Fungsi ini sekarang menangani klik dari history global dan detail history
+  function showSnapshotFullList(username, timestamp, count) {
+    setHeader('snapshot');
+    document.getElementById('snapshot-title').innerText = `Snapshot: ${username}`;
+    // Update subtitle dengan info spesifik
+    document.getElementById('snapshot-subtitle').innerText = `Showing ${count} connections from snapshot (${timestamp}).`;
+    switchView('snapshot-full');
+  }
+  function backToDetail() { setHeader('detail'); switchView('detail'); }
+
+  // UI Interactions
+  function toggleChangeList(type, tabElement) {
+    document.querySelectorAll('.segment-tab').forEach(el => { el.classList.remove('active-add', 'active-remove'); });
+    document.getElementById('list-added').style.display = 'none'; document.getElementById('list-removed').style.display = 'none';
+    if (type === 'add') { tabElement.classList.add('active-add'); document.getElementById('list-added').style.display = 'block'; }
+    else { tabElement.classList.add('active-remove'); document.getElementById('list-removed').style.display = 'block'; }
+  }
+  function openMenu() { document.querySelector('.menu-overlay').classList.add('active'); document.getElementById('settings-menu').classList.add('active'); }
+  function closeMenu() { document.querySelector('.menu-overlay').classList.remove('active'); document.getElementById('settings-menu').classList.remove('active'); }
+  function simulateScrapeProcess(btnElement) {
+    const originalText = btnElement.innerHTML;
+    btnElement.innerHTML = "Processing... (Simulated)";
+    btnElement.style.opacity = "0.7"; btnElement.disabled = true;
+    setTimeout(() => { showUserDetail('existing'); btnElement.innerHTML = originalText; btnElement.style.opacity = "1"; btnElement.disabled = false; }, 1500);
+  }
+
+  // Init
+  switchView('collection');
+</script>
+</body>
+</html>

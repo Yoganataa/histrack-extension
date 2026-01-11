@@ -1,26 +1,20 @@
+// src/components/layout/Navbar.tsx
 import React from 'react';
 import { Icons } from '../ui/Icons';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
-export type TabType = 'collection' | 'history' | 'schedule';
+export type TabType = 'collection' | 'history';
 
 interface NavbarProps {
   activeTab: TabType;
-
   setActiveTab: (tab: TabType) => void;
-
   isSelectMode: boolean;
-
   selectedCount: number;
-
   totalCount: number;
-
   onCancelSelect: () => void;
-
   onToggleSelectAll: () => void;
-
   onDeleteSelected: () => void;
 }
 
@@ -43,24 +37,24 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <nav className="sticky top-0 z-20 flex h-[56px] items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur shadow-sm select-none">
-      {}
+      {/* Selection Mode Header */}
       {isSelectMode ? (
         <div className="flex w-full items-center gap-3 animate-fadeIn uppercase">
           <button
             onClick={onCancelSelect}
             className="rounded px-3 py-1.5 text-xs font-bold text-textSecondary hover:bg-white/10 hover:text-white transition uppercase tracking-wider"
           >
-            {t('common.cancel')}
+            {t('nav.cancel')}
           </button>
 
           <div className="flex-1 text-center text-sm font-bold text-white uppercase tracking-wider">
-            {selectedCount} {t('common.selected')}
+            {selectedCount} {t('nav.selected')}
           </div>
 
           <button
             onClick={onToggleSelectAll}
             className="p-2 text-textSecondary hover:text-white transition"
-            title={selectedCount === totalCount ? t('nav.unselect_all') : t('nav.select_all')}
+            title={selectedCount === totalCount ? 'Unselect All' : 'Select All'}
           >
             {selectedCount === totalCount && totalCount > 0 ? (
               <Icons.Check size={20} className="text-primary" />
@@ -77,19 +71,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 ? 'text-red-500 hover:bg-red-500/10'
                 : 'cursor-not-allowed opacity-30 text-textSecondary'
             }`}
-            title={t('nav.delete_selected')}
+            title="Delete Selected"
           >
             <Icons.Delete size={18} />
           </button>
         </div>
       ) : (
         <>
+          {/* Normal Navigation Tabs */}
           <div className="flex h-full flex-1 gap-1">
-            {}
             <TabButton
               isActive={activeTab === 'collection'}
               onClick={() => setActiveTab('collection')}
-              icon={Icons.Library}
+              icon={Icons.Collection} // Fixed: Changed from Icons.Library
               label={t('nav.collection')}
             />
             <TabButton
@@ -98,16 +92,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               icon={Icons.History}
               label={t('nav.history')}
             />
-            <TabButton
-              isActive={activeTab === 'schedule'}
-              onClick={() => setActiveTab('schedule')}
-              icon={Icons.Schedule}
-              label={t('nav.schedule')}
-            />
           </div>
 
           <div className="flex items-center gap-1 pl-2 border-l border-white/5 ml-2">
-            {}
+            {/* Language Toggle */}
             <button
               onClick={toggleLanguage}
               className="rounded px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-textSecondary hover:text-white hover:bg-white/5 transition border border-white/10"
@@ -115,9 +103,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               {language}
             </button>
-
-            {}
-            {}
           </div>
         </>
       )}
@@ -143,7 +128,6 @@ const TabButton = ({
     }`}
   >
     <Icon size={16} strokeWidth={isActive ? 2.5 : 2} />
-    {}
     <span className="uppercase tracking-widest text-[10px]">{label}</span>
 
     {isActive && (
